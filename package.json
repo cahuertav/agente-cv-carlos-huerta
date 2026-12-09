@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "description": "Agente de CV de Carlos Alejandro Huerta Vergara, compatible con Open Responses, sobre Cloudflare Workers + Gemini.",
+  "license": "MIT",
+  "author": "Carlos Alejandro Huerta Vergara",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cahuertav/agente-cv-carlos-huerta"
+  },
+  "keywords": [
+    "open-responses",
+    "ai-agent",
+    "cloudflare-workers",
+    "gemini",
+    "llm-evaluation"
+  ],
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

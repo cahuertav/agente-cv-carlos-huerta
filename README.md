@@ -1,4 +1,24 @@
+<div align="center">
+
+<img src="docs/assets/banner.png" alt="Agente de CV de Carlos Alejandro Huerta Vergara, compatible con Open Responses" width="100%">
+
 # Agente de CV · Carlos Alejandro Huerta Vergara
+
+[![Open Responses](https://img.shields.io/badge/Open%20Responses-compatible-2dd4bf?style=flat-square)](https://www.openresponses.org/specification)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20KV-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash-4285F4?style=flat-square&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+<br>
+[![Pruebas](https://img.shields.io/badge/pruebas%20del%20contrato-26%2F26-22c55e?style=flat-square&logo=vitest&logoColor=white)](test/responses.test.ts)
+[![Evals](https://img.shields.io/badge/evals%20LLM--juez-32%2F32%20(100%25)-22c55e?style=flat-square)](docs/evals/reporte-2026-12-09.md)
+[![Latencia](https://img.shields.io/badge/latencia-p50%202.5s%20·%20p95%205.0s-64748b?style=flat-square)](docs/evals/reporte-2026-12-09.md)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-64748b?style=flat-square)](LICENSE)
+
+[**Arquitectura**](#arquitectura) · [**Decisiones técnicas**](docs/DECISIONES.md) · [**Cómo lo verifico**](#cómo-verifico-que-responde-bien) · [**Reporte de evals**](docs/evals/reporte-2026-12-09.md) · [**Guion de demo**](docs/DEMO.md)
+
+</div>
+
+---
 
 Agente conversacional que presenta mi trayectoria profesional (experiencia, habilidades, proyectos y formación) mediante un endpoint público **compatible con [Open Responses](https://www.openresponses.org/specification)**. Construido para el **Reto IA Banorte**.
 
@@ -114,3 +134,7 @@ bash scripts/setup.sh            # Windows: powershell -File scripts/setup.ps1
 - La compactación es un resumen **codificado** (base64), no cifrado; el contenido es de la propia conversación del usuario.
 - `input_file` y audio no se procesan; las imágenes se aceptan por URL o `data:` (máx. 5 MB).
 - Las herramientas (functions) las define y ejecuta el cliente; el agente no tiene herramientas internas porque todo su conocimiento cabe en contexto.
+
+## Licencia
+
+Código bajo licencia [MIT](LICENSE). El contenido de `knowledge/` describe mi trayectoria profesional; consúltame antes de reutilizarlo fuera de este proyecto.
