@@ -1,7 +1,10 @@
 name: Deploy + Evals
 
-# Cada push a main: pruebas -> deploy a Cloudflare -> smoke test -> evals contra producción.
-# Secrets del repo: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, AGENT_URL, AGENT_API_KEY, GEMINI_API_KEY.
+# Cada push a main: pruebas -> deploy a Cloudflare (código + secrets) -> smoke test -> evals contra producción.
+# Secrets del repo (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID  -> para desplegar
+#   GEMINI_API_KEY, AGENT_API_KEY                -> se cargan como secrets del Worker y se usan en las evals
+#   AGENT_URL (opcional)                         -> solo para las evals diarias programadas
 # Si faltan, los pasos correspondientes se omiten (no fallan).
 
 on:
@@ -9,7 +12,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "17 13 * * *" # evals diarios para detectar regresiones del modelo
+    - cron: "17 13 * * *" # evals diarias para detectar regresiones del modelo
 
 jobs:
   test:
@@ -19,8 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
 
@@ -28,35 +30,61 @@ jobs:
     needs: test
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     env:
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - name: Deploy a Cloudflare Workers
+        id: deploy
         if: env.HAS_CF == 'true'
-        run: npx wrangler deploy
+        run: |
+          npx wrangler deploy 2>&1 | tee deploy.log
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "### Desplegado en $URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Cargar secrets del Worker (GEMINI_API_KEY, AGENT_API_KEY)
+        if: env.HAS_CF == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
+        run: |
+          node -e '
+            const s = {};
+            if (process.env.GEMINI_API_KEY) s.GEMINI_API_KEY = process.env.GEMINI_API_KEY.trim();
+            if (process.env.AGENT_API_KEY) s.AGENT_API_KEY = process.env.AGENT_API_KEY.trim();
+            require("fs").writeFileSync("secrets.json", JSON.stringify(s));
+            console.log("secrets a cargar:", Object.keys(s).join(", ") || "(ninguno)");
+          '
+          if [ "$(cat secrets.json)" != "{}" ]; then npx wrangler secret bulk secrets.json; fi
+          rm -f secrets.json
 
   evals:
     needs: [test, deploy]
     if: always() && needs.test.result == 'success' && needs.deploy.result != 'failure'
     runs-on: ubuntu-latest
     env:
-      AGENT_URL: ${{ secrets.AGENT_URL }}
+      AGENT_URL: ${{ needs.deploy.outputs.url || secrets.AGENT_URL }}
       AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # Plan gratuito de Gemini: pausa entre casos y juez en otro modelo para no agotar la cuota del agente.
+      EVAL_DELAY_MS: "5000"
+      JUDGE_MODEL: gemini-3.1-flash-lite
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Esperar propagación
+        if: env.AGENT_URL != ''
+        run: sleep 15
       - name: Smoke test
         if: env.AGENT_URL != ''
         run: bash scripts/smoke.sh
@@ -65,7 +93,7 @@ jobs:
         run: node evals/run-evals.mjs
       - name: Publicar reporte
         if: always() && env.AGENT_URL != ''
-        run: cat evals/report.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat evals/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always() && env.AGENT_URL != ''
         with:

@@ -90,6 +90,8 @@ npx wrangler login
 bash scripts/setup.sh            # Windows: powershell -File scripts/setup.ps1
 ```
 
+**O sin terminal, con GitHub Actions:** agrega en *Settings → Secrets and variables → Actions* los secrets `CLOUDFLARE_API_TOKEN` (plantilla "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID`, `GEMINI_API_KEY` y `AGENT_API_KEY`. Cada push a `main` prueba, despliega el código, carga los secrets en el Worker, corre el smoke test y las evals, y publica el reporte en el resumen del job.
+
 **Registrar en la plataforma del reto:** endpoint `https://<worker>.workers.dev/v1/responses` y la API key que imprime el setup.
 
 **Actualizar el CV:** edita `knowledge/*.md` y haz push; el pipeline prueba, despliega y re-evalúa.
