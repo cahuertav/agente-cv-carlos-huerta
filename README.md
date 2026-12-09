@@ -5,9 +5,21 @@ Agente conversacional que presenta mi trayectoria profesional (experiencia, habi
 - **Contrato:** `POST /v1/responses` (JSON y streaming SSE), `GET /v1/responses/{id}`, `POST /v1/responses/compact`.
 - **Stack:** TypeScript sobre Cloudflare Workers + KV, Google Gemini 3.5 Flash (con Flash-Lite como respaldo).
 - **Verificación:** 26 pruebas unitarias del contrato, 32 evaluaciones doradas con LLM-juez y compatibilidad con el compliance tester oficial.
+- **En producción:** `https://agente-cv-carlos.ingalxvergara.workers.dev/v1/responses` (requiere API key; estado público en [`/health`](https://agente-cv-carlos.ingalxvergara.workers.dev/health)).
+
+### Resultados del despliegue (9 de diciembre de 2026)
+
+| Verificación | Resultado |
+|---|---|
+| `npm run check` (typecheck + pruebas + build) | 26/26 pruebas ✅ |
+| Smoke test contra producción (health, JSON, multi-turno, SSE) | ✅ |
+| Evaluaciones doradas con LLM-juez (`gemini-3.1-flash-lite`) | **32/32 (100%)** en todas las categorías |
+| Latencia extremo a extremo (sin streaming, desde México) | p50 **2.5 s** · p95 **5.0 s** |
+
+Reporte completo con cada pregunta, respuesta y veredicto del juez: [`docs/evals/reporte-2026-12-09.md`](docs/evals/reporte-2026-12-09.md).
 
 ```bash
-curl https://<worker>.workers.dev/v1/responses \
+curl https://agente-cv-carlos.ingalxvergara.workers.dev/v1/responses \
   -H "Authorization: Bearer $AGENT_API_KEY" -H "Content-Type: application/json" \
   -d '{"model":"carlos-cv-agent","input":"¿Qué experiencia tiene Carlos en IA?"}'
 ```
@@ -71,7 +83,7 @@ src/handlers/     /v1/responses y /v1/responses/compact
 test/             pruebas del contrato (vitest)
 evals/            preguntas doradas + runner con LLM-juez
 scripts/          setup (primer deploy) y smoke test
-docs/             decisiones técnicas y guion de demo
+docs/             decisiones técnicas, guion de demo y reportes de evals (docs/evals/)
 ```
 
 ## Correr y desplegar
@@ -92,7 +104,7 @@ bash scripts/setup.sh            # Windows: powershell -File scripts/setup.ps1
 
 **O sin terminal, con GitHub Actions:** agrega en *Settings → Secrets and variables → Actions* los secrets `CLOUDFLARE_API_TOKEN` (plantilla "Edit Cloudflare Workers"), `CLOUDFLARE_ACCOUNT_ID`, `GEMINI_API_KEY` y `AGENT_API_KEY`. Cada push a `main` prueba, despliega el código, carga los secrets en el Worker, corre el smoke test y las evals, y publica el reporte en el resumen del job.
 
-**Registrar en la plataforma del reto:** endpoint `https://<worker>.workers.dev/v1/responses` y la API key que imprime el setup.
+**Registrar en la plataforma del reto:** endpoint `https://<worker>.workers.dev/v1/responses` (el mío: `https://agente-cv-carlos.ingalxvergara.workers.dev/v1/responses`) y la API key que imprime el setup. La API key nunca se versiona: vive solo en los secrets del Worker y en `.dev.vars` (ignorado por Git).
 
 **Actualizar el CV:** edita `knowledge/*.md` y haz push; el pipeline prueba, despliega y re-evalúa.
 
