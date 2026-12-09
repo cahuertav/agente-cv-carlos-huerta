@@ -40,4 +40,4 @@
 
 **¿Cómo cambiarías de proveedor?** Escribiendo otro adaptador que emita los mismos eventos neutrales; el contrato y los guardrails no cambian.
 
-**¿Cuánto cuesta?** El prompt es estable y aprovecha el caché implícito; con Flash el costo por conversación es de fracciones de centavo. El tope de tokens y el rate limit acotan el peor caso.
+**¿Cuánto cuesta?** En el plan gratuito de Gemini, nada. En el plan de pago, cada pregunta envía ~5 mil tokens (reglas + CV) y recibe unos cientos: alrededor de un centavo de dólar con 3.5 Flash, menos con el caché implícito porque el prefijo del prompt es estable. El tope de tokens y el rate limit acotan el peor caso.
