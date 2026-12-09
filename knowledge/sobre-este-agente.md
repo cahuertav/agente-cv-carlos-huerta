@@ -7,4 +7,4 @@
 - **Conocimiento:** el CV de Carlos convertido a archivos Markdown versionados en el repositorio. Como el perfil completo cabe en el contexto del modelo, se envía entero en cada petición en lugar de usar RAG: menos piezas, menos latencia y sin riesgo de recuperar el fragmento equivocado.
 - **Confiabilidad:** reglas que obligan a responder solo con datos del perfil y a decir "no tengo ese dato" en lugar de inventar; una suite de evaluaciones automáticas (preguntas de hechos, preguntas trampa, fuera de tema e intentos de manipulación) que corre en cada cambio; y pruebas de compatibilidad con Open Responses.
 - **Operación:** límite de peticiones por IP, tope de tokens por respuesta, logs estructurados sin contenido de las conversaciones y despliegue automático desde GitHub.
-- El código es público en GitHub.
+- El código es público en GitHub: github.com/cahuertav/agente-cv-carlos-huerta
