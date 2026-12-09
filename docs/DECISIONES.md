@@ -24,7 +24,7 @@ Formato breve: contexto → decisión → alternativas descartadas → consecuen
 
 ## 3. Modelo: Gemini 3.5 Flash con respaldo Flash-Lite
 
-**Decisión.** Gemini 3.5 Flash como principal con `thinkingLevel: low` (menos latencia en un chat), Gemini 3.5 Flash-Lite como respaldo. El respaldo se activa ante 429/5xx/404/timeout **solo antes del primer token** para no mezclar dos respuestas. Si Gemini rechaza la configuración de razonamiento (400), se reintenta sin ella.
+**Decisión.** Gemini 3.5 Flash como principal con `thinkingLevel: low` (menos latencia en un chat), Gemini 3.1 Flash-Lite como respaldo. El respaldo se activa ante 429/5xx/404/timeout **solo antes del primer token** para no mezclar dos respuestas. Si Gemini rechaza la configuración de razonamiento (400), se reintenta sin ella.
 
 **Por qué.** Calidad suficiente para seguir reglas estrictas de fidelidad, buena latencia y costo bajo. El campo `model` que envía el cliente se respeta en la respuesta, pero el modelo real se decide en el servidor (se reporta en el header `x-upstream-model` y en los logs).
 

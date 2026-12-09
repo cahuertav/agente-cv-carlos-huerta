@@ -25,7 +25,7 @@ flowchart LR
     end
 
     A --> G1[Gemini 3.5 Flash]
-    A -.respaldo automático.-> G2[Gemini 3.5 Flash-Lite]
+    A -.respaldo automático.-> G2[Gemini 3.1 Flash-Lite]
     K[knowledge/*.md<br/>CV versionado en Git] -.build.-> A
 ```
 

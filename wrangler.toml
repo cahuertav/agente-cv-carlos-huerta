@@ -9,7 +9,7 @@ enabled = true
 [vars]
 # Modelo principal y de respaldo (se usa si el principal falla o está saturado).
 GEMINI_MODEL = "gemini-3.5-flash"
-GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite"
 # Nivel de razonamiento de Gemini 3.x: minimal | low | medium | high ("" = default del modelo).
 GEMINI_THINKING_LEVEL = "low"
 # Nombre público del agente (se usa si el cliente no manda `model`).
@@ -30,7 +30,7 @@ REPO_URL = "https://github.com/cahuertav/agente-cv-carlos-huerta"
 # y pega aquí el id que te devuelva.
 [[kv_namespaces]]
 binding = "RESPONSES"
-id = "REEMPLAZA_CON_EL_ID_DE_TU_KV"
+id = "b6e2f5bf2e334f0aaf4ca7394a750cd6"
 
 # Límite de peticiones por IP (protección de costo y abuso).
 [[ratelimits]]

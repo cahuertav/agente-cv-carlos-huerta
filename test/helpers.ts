@@ -32,7 +32,7 @@ export function makeEnv(overrides: Partial<Env> = {}): Env {
   return {
     GEMINI_API_KEY: "test-gemini-key",
     GEMINI_MODEL: "gemini-3.5-flash",
-    GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite",
+    GEMINI_FALLBACK_MODEL: "gemini-3.1-flash-lite",
     GEMINI_THINKING_LEVEL: "low",
     AGENT_MODEL_NAME: "carlos-cv-agent",
     MAX_OUTPUT_TOKENS: "1500",

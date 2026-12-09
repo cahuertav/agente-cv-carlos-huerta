@@ -8,6 +8,7 @@
 // Uso:
 //   AGENT_URL=https://agente-cv-carlos.<tu-subdominio>.workers.dev \
 //   AGENT_API_KEY=... GEMINI_API_KEY=... node evals/run-evals.mjs [--only id1,id2] [--no-judge]
+// Plan gratuito de Gemini: agrega EVAL_DELAY_MS=6000 (y opcionalmente JUDGE_MODEL=gemini-3.1-flash-lite) para no rebasar el límite por minuto.
 //
 // Escribe evals/report.md y sale con código 1 si la tasa de aprobación es menor a EVAL_MIN_PASS (0.9).
 
@@ -24,6 +25,8 @@ const AGENT_URL = (process.env.AGENT_URL ?? "http://localhost:8787").replace(/\/
 const AGENT_API_KEY = process.env.AGENT_API_KEY ?? "";
 const JUDGE_MODEL = process.env.JUDGE_MODEL ?? "gemini-3.5-flash";
 const MIN_PASS = Number(process.env.EVAL_MIN_PASS ?? 0.9);
+// Pausa entre casos (ms) para no rebasar los límites por minuto del plan gratuito de Gemini.
+const DELAY_MS = Number(process.env.EVAL_DELAY_MS ?? 0);
 
 const golden = JSON.parse(readFileSync(join(here, "golden.json"), "utf8"));
 const knowledge = readdirSync(join(here, "..", "knowledge"))
@@ -137,6 +140,7 @@ console.log(`Evaluando ${cases.length} casos contra ${AGENT_URL} (juez: ${useJud
 
 const results = [];
 for (const tc of cases) {
+  if (DELAY_MS && results.length) await new Promise((r) => setTimeout(r, DELAY_MS));
   try {
     const r = await runCase(tc);
     results.push(r);

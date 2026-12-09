@@ -107,8 +107,8 @@ describe("respaldo y robustez", () => {
     const calls = mockFetch(geminiSSE([], 503), geminiSSE(textChunks(["respuesta de respaldo"])));
     const { res, text } = await call(makeEnv(), { input: "hola" });
     expect(res.status).toBe(200);
-    expect(calls[1].url).toContain("gemini-3.5-flash-lite:");
-    expect(res.headers.get("x-upstream-model")).toBe("gemini-3.5-flash-lite");
+    expect(calls[1].url).toContain("gemini-3.1-flash-lite:");
+    expect(res.headers.get("x-upstream-model")).toBe("gemini-3.1-flash-lite");
     expect(JSON.parse(text).output[0].content[0].text).toBe("respuesta de respaldo");
   });
 
