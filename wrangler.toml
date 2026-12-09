@@ -1,0 +1,45 @@
+name = "agente-cv-carlos"
+main = "src/index.ts"
+compatibility_date = "2026-06-01"
+
+# Logs y trazas de Workers (Observability) para operar el agente.
+[observability]
+enabled = true
+
+[vars]
+# Modelo principal y de respaldo (se usa si el principal falla o está saturado).
+GEMINI_MODEL = "gemini-3.5-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+# Nivel de razonamiento de Gemini 3.x: minimal | low | medium | high ("" = default del modelo).
+GEMINI_THINKING_LEVEL = "low"
+# Nombre público del agente (se usa si el cliente no manda `model`).
+AGENT_MODEL_NAME = "carlos-cv-agent"
+# Tope de tokens de salida por respuesta (controla costo y latencia).
+MAX_OUTPUT_TOKENS = "1500"
+# Días que se conserva una respuesta para continuar la conversación con previous_response_id.
+RESPONSE_TTL_DAYS = "30"
+# URL del repositorio público (se muestra en GET /).
+REPO_URL = ""
+
+# Secrets (NO van aquí). Configúralos con:
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put AGENT_API_KEY   # la API key que registrarás en la plataforma del reto
+
+# Almacén de respuestas para conversaciones multi-turno (previous_response_id).
+# Crea el namespace con:  npx wrangler kv namespace create RESPONSES
+# y pega aquí el id que te devuelva.
+[[kv_namespaces]]
+binding = "RESPONSES"
+id = "REEMPLAZA_CON_EL_ID_DE_TU_KV"
+
+# Límite de peticiones por IP (protección de costo y abuso).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+# El conocimiento del agente vive en Markdown y se importa como texto.
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+fallthrough = true

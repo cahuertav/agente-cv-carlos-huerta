@@ -1,0 +1,3 @@
+# Copia este archivo como .dev.vars para desarrollo local (npx wrangler dev). No lo subas al repo.
+GEMINI_API_KEY=tu-api-key-de-google-ai-studio
+AGENT_API_KEY=una-clave-larga-y-aleatoria

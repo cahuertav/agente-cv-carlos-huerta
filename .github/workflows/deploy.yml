@@ -1,0 +1,73 @@
+name: Deploy + Evals
+
+# Cada push a main: pruebas -> deploy a Cloudflare -> smoke test -> evals contra producción.
+# Secrets del repo: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, AGENT_URL, AGENT_API_KEY, GEMINI_API_KEY.
+# Si faltan, los pasos correspondientes se omiten (no fallan).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 13 * * *" # evals diarios para detectar regresiones del modelo
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy a Cloudflare Workers
+        if: env.HAS_CF == 'true'
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  evals:
+    needs: [test, deploy]
+    if: always() && needs.test.result == 'success' && needs.deploy.result != 'failure'
+    runs-on: ubuntu-latest
+    env:
+      AGENT_URL: ${{ secrets.AGENT_URL }}
+      AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Smoke test
+        if: env.AGENT_URL != ''
+        run: bash scripts/smoke.sh
+      - name: Evals (checks + LLM-juez)
+        if: env.AGENT_URL != ''
+        run: node evals/run-evals.mjs
+      - name: Publicar reporte
+        if: always() && env.AGENT_URL != ''
+        run: cat evals/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && env.AGENT_URL != ''
+        with:
+          name: eval-report
+          path: evals/report.md

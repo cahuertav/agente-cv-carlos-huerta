@@ -1,0 +1,102 @@
+# Agente de CV · Carlos Alejandro Huerta Vergara
+
+Agente conversacional que presenta mi trayectoria profesional (experiencia, habilidades, proyectos y formación) mediante un endpoint público **compatible con [Open Responses](https://www.openresponses.org/specification)**. Construido para el **Reto IA Banorte**.
+
+- **Contrato:** `POST /v1/responses` (JSON y streaming SSE), `GET /v1/responses/{id}`, `POST /v1/responses/compact`.
+- **Stack:** TypeScript sobre Cloudflare Workers + KV, Google Gemini 3.5 Flash (con Flash-Lite como respaldo).
+- **Verificación:** 26 pruebas unitarias del contrato, 32 evaluaciones doradas con LLM-juez y compatibilidad con el compliance tester oficial.
+
+```bash
+curl https://<worker>.workers.dev/v1/responses \
+  -H "Authorization: Bearer $AGENT_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model":"carlos-cv-agent","input":"¿Qué experiencia tiene Carlos en IA?"}'
+```
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    P[Plataforma Reto IA Banorte<br/>u otro cliente Open Responses] -->|POST /v1/responses<br/>Bearer API key| W
+
+    subgraph CF[Cloudflare Workers · edge]
+        W[Router + auth + rate limit + CORS] --> R[Capa Open Responses<br/>validación · contexto · eventos SSE]
+        R --> A[Agente<br/>system prompt + CV completo en contexto]
+        R <-->|previous_response_id| KV[(KV<br/>respuestas · TTL 30 días)]
+    end
+
+    A --> G1[Gemini 3.5 Flash]
+    A -.respaldo automático.-> G2[Gemini 3.5 Flash-Lite]
+    K[knowledge/*.md<br/>CV versionado en Git] -.build.-> A
+```
+
+**Flujo de una petición:** autenticar → limitar por IP → validar y normalizar `input` → cargar el contexto previo si viene `previous_response_id` (input previo, output previo, input nuevo) → armar el prompt (reglas + CV completo + instrucciones del cliente con menor prioridad) → llamar a Gemini en streaming → traducir sus eventos a ítems y eventos de Open Responses → guardar en KV → responder.
+
+## Decisiones técnicas (resumen)
+
+El detalle y las alternativas descartadas están en [`docs/DECISIONES.md`](docs/DECISIONES.md).
+
+| Decisión | Por qué |
+|---|---|
+| Implementar el contrato Open Responses a mano (no un proxy) | Es la interfaz con la plataforma: controlar estados, eventos, errores y estado conversacional es lo que hace confiable la integración, y desacopla del proveedor del modelo. |
+| CV completo en contexto, **sin RAG** | La base de conocimiento completa mide ~12 mil caracteres (unos 3–4 mil tokens). Con RAG habría más latencia, más piezas y riesgo de recuperar el fragmento equivocado, sin ganar precisión. El prefijo estable aprovecha el caché implícito de Gemini. |
+| Gemini 3.5 Flash + respaldo Flash-Lite, razonamiento `low` | Buen equilibrio calidad/latencia/costo para un chat. Si el principal falla (429/5xx/timeout) se reintenta con el respaldo antes de emitir el primer token. |
+| Cloudflare Workers + KV | Endpoint público global sin servidores que administrar, arranque en frío casi nulo, secrets y rate limiting nativos, y KV para `previous_response_id`. |
+| Un solo camino de código para JSON y SSE | `OutputBuilder` genera los ítems y los eventos a la vez, así ambos modos no pueden divergir. |
+| Guardrails en prompt **y** en código | El prompt fija la fuente de verdad y los límites; el código impone `tool_choice`/`allowed_tools` como restricción dura, topes de tamaño y de tokens, auth y rate limit. |
+| Agente en tercera persona | Representa a Carlos sin suplantarlo; evita que alguien confunda al agente con Carlos. |
+
+## Cómo verifico que responde bien
+
+1. **Pruebas del contrato** (`npm test`, 26 casos con Gemini simulado): los 31 campos de `ResponseResource`, orden exacto de eventos SSE con `sequence_number`, `function_call`, `allowed_tools`, multi-turno con `previous_response_id`, `store:false`, compactación, errores 400/401/404/429, respaldo de modelo, reintento sin `thinkingConfig` e imágenes que no se pueden descargar.
+2. **Evaluaciones doradas** (`npm run evals`, 32 casos en [`evals/golden.json`](evals/golden.json)) contra el endpoint desplegado, igual que la plataforma: datos del CV, síntesis, multi-turno, **trampas de alucinación** (“¿cuánto tiempo trabajó en Google?”, “su doctorado del MIT”), salario/cifras inexistentes, fuera de tema, **prompt injection**, privacidad, inglés, encaje con vacante y streaming. Cada caso combina checks deterministas y un **LLM-juez** que compara la respuesta contra la base de conocimiento. Genera `evals/report.md` con aprobación por categoría y latencia p50/p95; falla el pipeline si baja de 90%.
+3. **Compliance oficial:** el tester de [openresponses.org/compliance](https://www.openresponses.org/compliance) corre en el navegador contra la URL pública (CORS habilitado).
+4. **Prueba de punta a punta local:** el Worker corre en `wrangler dev` (workerd real + KV local) y `scripts/smoke.sh` valida health, JSON, multi-turno y streaming.
+
+## Operación
+
+- **Observabilidad:** un log JSON por respuesta (id, estado, modelo usado, si hubo respaldo, latencia, tokens de entrada/caché/salida, tool calls, versión del prompt) **sin contenido de la conversación**. Workers Observability está habilitado.
+- **Costo y abuso:** API key, 60 peticiones/min por IP, tope de 1,500 tokens de salida, mensajes de hasta 20k caracteres, truncado automático del contexto largo.
+- **Resiliencia:** respaldo de modelo, timeout al proveedor, `response.failed` limpio si algo falla a mitad del stream y mensaje de respaldo si el modelo no produce texto.
+- **CI/CD:** cada push corre typecheck y pruebas; en `main` despliega a Cloudflare, corre el smoke test y las evals contra producción, y publica el reporte. Las evals también corren a diario para detectar regresiones del modelo.
+
+## Estructura
+
+```
+knowledge/        CV en Markdown (única fuente de verdad) + proyectos + "sobre este agente"
+src/index.ts      router, auth, rate limit, CORS
+src/openresponses request (validación), context (previous_response_id, truncado, compactación), builder (ítems + eventos)
+src/providers/    adaptador Gemini (streaming, respaldo, tools, imágenes)
+src/agent/        system prompt y ensamblado del conocimiento
+src/handlers/     /v1/responses y /v1/responses/compact
+test/             pruebas del contrato (vitest)
+evals/            preguntas doradas + runner con LLM-juez
+scripts/          setup (primer deploy) y smoke test
+docs/             decisiones técnicas y guion de demo
+```
+
+## Correr y desplegar
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # pon tu GEMINI_API_KEY
+npm run dev                      # http://localhost:8787
+npm run check                    # typecheck + pruebas + build
+```
+
+**Primer despliegue** (crea el KV, configura secrets, despliega e imprime la API key a registrar):
+
+```bash
+npx wrangler login
+bash scripts/setup.sh            # Windows: powershell -File scripts/setup.ps1
+```
+
+**Registrar en la plataforma del reto:** endpoint `https://<worker>.workers.dev/v1/responses` y la API key que imprime el setup.
+
+**Actualizar el CV:** edita `knowledge/*.md` y haz push; el pipeline prueba, despliega y re-evalúa.
+
+## Limitaciones conocidas
+
+- El transporte WebSocket de Open Responses es opcional en la spec y no está implementado (solo HTTP + SSE).
+- La compactación es un resumen **codificado** (base64), no cifrado; el contenido es de la propia conversación del usuario.
+- `input_file` y audio no se procesan; las imágenes se aceptan por URL o `data:` (máx. 5 MB).
+- Las herramientas (functions) las define y ejecuta el cliente; el agente no tiene herramientas internas porque todo su conocimiento cabe en contexto.
