@@ -83,6 +83,16 @@ console.log(c.cyan(`Chat con el agente de CV · ${URL_BASE}`));
 console.log(c.dim(API_KEY ? "API key: tomada de AGENT_API_KEY/.dev.vars" : "Sin API key (solo funciona si el endpoint no la pide)"));
 console.log(c.dim("Comandos: /nuevo para otra conversación, /salir para terminar.\n"));
 
+// Bienvenida fija (no llama al modelo, no gasta tokens).
+const WELCOME = `¡Hola! Soy el agente de CV de Carlos Alejandro Huerta Vergara. Puedo contarte sobre su experiencia, habilidades, proyectos y formación, o ayudarte a ver si encaja con una vacante.
+
+Puedes preguntarme, por ejemplo:
+  · ¿Cuál es su experiencia en Inteligencia Artificial?
+  · ¿Qué proyectos de automatización ha liderado?
+  · Te comparto una vacante: ¿qué tan bien encaja Carlos?
+`;
+console.log(`${c.cyan("Agente: ")}${WELCOME}`);
+
 const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
 let previousResponseId = null;
 const prompt = () => process.stdin.isTTY && rl.setPrompt(c.cyan("Tú: ")) === undefined && rl.prompt();
