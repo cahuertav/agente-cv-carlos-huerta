@@ -389,8 +389,7 @@ describe("tarjeta de agente (A2A)", () => {
     const card = JSON.parse(text);
     expect(card.url).toBe("https://agente.test/v1");
     expect(card.supportedInterfaces[0]).toMatchObject({ url: "https://agente.test/v1", protocolBinding: "openresponses" });
-    for (const i of [...card.supportedInterfaces, ...card.additionalInterfaces]) expect(i.url).toBe("https://agente.test/v1");
-    expect(card.openResponses.endpoint).toBe("https://agente.test/v1/responses");
+    expect(card.interfaces).toEqual([{ protocol: "openresponses", url: "https://agente.test/v1" }]);
     expect(card.capabilities.streaming).toBe(true);
     expect(card.securitySchemes.bearer.scheme).toBe("bearer");
     expect(card.skills.length).toBeGreaterThan(0);
