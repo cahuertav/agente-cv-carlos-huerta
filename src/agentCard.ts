@@ -26,7 +26,7 @@ export function agentCard(origin: string, env: Env) {
     version: PROMPT_VERSION,
     url: base,
     preferredTransport: PROTOCOL,
-    interfaces: [{ protocol: PROTOCOL, url: base }],
+    interfaces: [{ protocol: PROTOCOL, url: `${base}/responses` }],
     supportedInterfaces: [{ url: base, protocolBinding: PROTOCOL, protocolVersion: "1.0" }],
     provider: { organization: "Carlos Alejandro Huerta Vergara", url: env.REPO_URL || origin },
     documentationUrl: env.REPO_URL || undefined,
