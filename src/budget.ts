@@ -1,5 +1,6 @@
 import { KNOWLEDGE } from "./agent/prompt";
 import type { Env } from "./env";
+import { UpstreamError } from "./errors";
 import type { ModelEvent } from "./providers/gemini";
 import { intVar } from "./util";
 
@@ -63,14 +64,27 @@ export async function budgetStatus(env: Env): Promise<BudgetStatus & { remaining
 
 const contact = (label: string) => KNOWLEDGE.match(new RegExp(`${label}:\\s*(\\S+)`, "i"))?.[1];
 
-/** Mensaje cuando se agota el tope: natural, útil y con una salida (contacto directo). */
-export function budgetMessage(): string {
+/**
+ * Mensaje cuando no hay presupuesto: natural, útil y con una salida (contacto directo).
+ * - "daily": se alcanzó el tope diario del agente (se sabe cuándo se reinicia).
+ * - "quota": Gemini rechazó la petición por cuota o por el límite de gasto de Google (no se sabe cuándo vuelve).
+ */
+export function budgetMessage(reason: "daily" | "quota" = "daily"): string {
   const email = contact("Correo");
   const linkedin = contact("LinkedIn");
   const ways = [email && `por correo (${email})`, linkedin && `en LinkedIn (${linkedin})`].filter(Boolean).join(" o ");
+  const body =
+    reason === "daily"
+      ? [
+          "¡Gracias por tu interés en el perfil de Carlos! Por hoy ya alcancé el número de conversaciones que tengo configurado para cuidar los recursos de este proyecto, así que en este momento no puedo darte una respuesta completa.",
+          "El límite se reinicia a la medianoche (hora del centro de México): vuelve a escribirme mañana y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
+        ]
+      : [
+          "¡Gracias por tu interés en el perfil de Carlos! En este momento llegué al límite de uso que tengo configurado para cuidar los recursos de este proyecto, así que no puedo darte una respuesta completa.",
+          "Vuelve a escribirme un poco más tarde y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
+        ];
   return [
-    "¡Gracias por tu interés en el perfil de Carlos! Por hoy ya alcancé el número de conversaciones que tengo configurado para cuidar los recursos de este proyecto, así que en este momento no puedo darte una respuesta completa.",
-    "El límite se reinicia a la medianoche (hora del centro de México): vuelve a escribirme mañana y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
+    ...body,
     ways ? `Si te urge, puedes contactar a Carlos directamente ${ways}.` : "",
   ]
     .filter(Boolean)
@@ -78,10 +92,28 @@ export function budgetMessage(): string {
 }
 
 /** Sustituye al modelo cuando no hay presupuesto: mismos eventos, cero tokens, sin llamar a Gemini. */
-export async function* budgetExhaustedReply(): AsyncGenerator<ModelEvent> {
+export async function* budgetExhaustedReply(reason: "daily" | "quota" = "daily"): AsyncGenerator<ModelEvent> {
   yield { type: "model", model: "budget-guard", fallback: false };
-  yield { type: "text", delta: budgetMessage() };
+  yield { type: "text", delta: budgetMessage(reason) };
   yield { type: "finish", reason: "stop", usage: { input: 0, cached: 0, output: 0, reasoning: 0 } };
+}
+
+/**
+ * Si Gemini rechaza por cuota (429 en ambos modelos: límite de gasto de Google, cuota agotada o saturación) antes de
+ * emitir nada, responde el mensaje amable en vez de un error. Con la respuesta ya iniciada, el error sigue su curso.
+ */
+export async function* withQuotaFallback(events: AsyncGenerator<ModelEvent>): AsyncGenerator<ModelEvent> {
+  let started = false;
+  try {
+    for await (const ev of events) {
+      started = true;
+      yield ev;
+    }
+  } catch (err) {
+    if (started || !(err instanceof UpstreamError) || err.status !== 429) throw err;
+    console.error("gemini_quota_exhausted", err.message.slice(0, 200));
+    yield* budgetExhaustedReply("quota");
+  }
 }
 
 /**

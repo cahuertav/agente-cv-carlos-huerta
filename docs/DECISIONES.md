@@ -70,6 +70,8 @@ Las evals corren tras cada deploy y diario, porque el comportamiento de un LLM p
 
 **Alternativas.** (a) Contador en KV: es eventualmente consistente (puede rebasar el tope en ráfagas) y tiene límite de una escritura por segundo por llave. (b) Devolver un error 429: la plataforma lo mostraría como falla, no como conversación. (c) Solo presupuestos de facturación en Google Cloud: avisan, pero no cortan el gasto.
 
+**Respaldo en el proveedor.** El proyecto de Google AI Studio tiene además un límite de gasto mensual. Si Gemini rechaza por cuota (429 en el modelo principal y en el de respaldo, antes de emitir texto), el agente responde un mensaje amable equivalente en lugar de un error.
+
 **Consecuencias.** Si el contador fallara, el agente deja pasar la petición (fail-open) y lo registra: la API key y el rate limit siguen acotando el uso y una falla de infraestructura no tumba al agente.
 
 ## 10. Lo que decidí no hacer (todavía)

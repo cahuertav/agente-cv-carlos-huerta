@@ -399,6 +399,23 @@ describe("tope diario de consumo", () => {
     expect([...storage.map.keys()]).toEqual(["count:2026-12-10"]);
   });
 
+  it("si Gemini rechaza por cuota (429 en ambos modelos) responde el mensaje amable, no un error", async () => {
+    mockFetch(geminiSSE([], 429), geminiSSE([], 429));
+    const { res, text } = await call(makeEnv(), { input: "¿Dónde trabaja Carlos?" });
+    expect(res.status).toBe(200);
+    const r = JSON.parse(text);
+    expect(r.status).toBe("completed");
+    expect(r.output[0].content[0].text).toBe(budgetMessage("quota"));
+    expect(budgetMessage("quota")).toMatch(/más tarde/);
+  });
+
+  it("en streaming, la cuota agotada también termina en response.completed", async () => {
+    mockFetch(geminiSSE([], 429), geminiSSE([], 429));
+    const events = parseSSE((await call(makeEnv(), { input: "hola", stream: true })).text);
+    expect(events.at(-1)!.event).toBe("response.completed");
+    expect(events.at(-1)!.data.response.output[0].content[0].text).toBe(budgetMessage("quota"));
+  });
+
   it("si el contador falla, deja pasar la petición (fail-open)", async () => {
     const broken = { idFromName: () => "x", get: () => ({ fetch: async () => { throw new Error("caído"); } }) } as unknown as DurableObjectNamespace;
     mockFetch(geminiSSE(textChunks(["respuesta normal"])));

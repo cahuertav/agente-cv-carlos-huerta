@@ -1,5 +1,5 @@
 import { buildSystemPrompt, PROMPT_VERSION } from "../agent/prompt";
-import { budgetExhaustedReply, consumeBudget, type BudgetStatus } from "../budget";
+import { budgetExhaustedReply, consumeBudget, withQuotaFallback, type BudgetStatus } from "../budget";
 import type { Env } from "../env";
 import { invalidRequest, notFound, toApiError } from "../errors";
 import { finishStatus, initialResponse, OutputBuilder, toUsage, type Emit } from "../openresponses/builder";
@@ -62,7 +62,7 @@ export async function createResponse(body: unknown, env: Env, ctx: ExecutionCont
     let usage: TokenUsage = { input: 0, cached: 0, output: 0, reasoning: 0 };
     try {
       // Sin presupuesto no se llama a Gemini: se responde un mensaje amable con los mismos ítems y eventos.
-      const events = budget.allowed ? generate(params, env, deps.fetch) : budgetExhaustedReply();
+      const events = budget.allowed ? withQuotaFallback(generate(params, env, deps.fetch)) : budgetExhaustedReply();
       for await (const ev of events) {
         if (ev.type === "model") Object.assign(meta, { model: ev.model, fallback: ev.fallback });
         else if (ev.type === "text") builder.textDelta(ev.delta);
