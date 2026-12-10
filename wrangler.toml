@@ -20,7 +20,8 @@ MAX_OUTPUT_TOKENS = "1500"
 # Al llegar al tope el agente responde un mensaje amable sin llamar al modelo. "0" = sin tope.
 DAILY_REQUEST_LIMIT = "200"
 # Días que se conserva una respuesta para continuar la conversación con previous_response_id.
-RESPONSE_TTL_DAYS = "30"
+# Minimización de datos: 7 días cubren una conversación retomada en la semana; después se borra sola.
+RESPONSE_TTL_DAYS = "7"
 # URL del repositorio público (se muestra en GET /).
 REPO_URL = "https://github.com/cahuertav/agente-cv-carlos-huerta"
 

@@ -122,11 +122,44 @@ describe("respaldo y robustez", () => {
     expect(calls[1].url).toContain("gemini-3.5-flash:");
   });
 
-  it("si ambos modelos fallan devuelve model_error", async () => {
-    mockFetch(geminiSSE([], 500), geminiSSE([], 500));
+  it("si ambos modelos se caen degrada a un mensaje amable, no a un error técnico", async () => {
+    mockFetch(geminiSSE([], 500), geminiSSE([], 503));
     const { res, text } = await call(makeEnv(), { input: "hola" });
-    expect(res.status).toBe(500);
-    expect(JSON.parse(text).error.type).toBe("model_error");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-upstream-model")).toBe("guard:unavailable");
+    const r = JSON.parse(text);
+    expect(r.status).toBe("completed");
+    expect(r.output[0].content[0].text).toBe(budgetMessage("unavailable"));
+    expect(budgetMessage("unavailable")).toMatch(/unos minutos/);
+    expect(budgetMessage("unavailable")).toMatch(/LinkedIn/);
+  });
+
+  it("en streaming, la caída total también termina en response.completed", async () => {
+    mockFetch(geminiSSE([], 502), geminiSSE([], 504));
+    const events = parseSSE((await call(makeEnv(), { input: "hola", stream: true })).text);
+    expect(events.at(-1)!.event).toBe("response.completed");
+    expect(events.at(-1)!.data.response.output[0].content[0].text).toBe(budgetMessage("unavailable"));
+  });
+
+  it("un 400 del modelo sigue siendo error: es de la petición y reintentar no lo arregla", async () => {
+    mockFetch(geminiSSE([], 400), geminiSSE([], 400));
+    const { res, text } = await call(makeEnv({ GEMINI_THINKING_LEVEL: "" }), { input: "hola" });
+    expect(res.status).toBe(400);
+    expect(JSON.parse(text).error.code).toBe("model_rejected_request");
+  });
+
+  it("el log mide latencia por etapa y no incluye el texto de la conversación", async () => {
+    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+    mockFetch(geminiSSE(textChunks(["Dato", " privado"])));
+    await call(makeEnv(), { input: "pregunta confidencial" });
+    const line = spy.mock.calls.map((c) => String(c[0])).find((l) => l.includes('"evt":"response"'))!;
+    spy.mockRestore();
+    const log = JSON.parse(line);
+    expect(log).toMatchObject({ status: "completed", degraded: null });
+    for (const k of ["latency_ms", "setup_ms", "first_token_ms", "generation_ms"]) expect(typeof log[k]).toBe("number");
+    expect(log.first_token_ms).toBeGreaterThanOrEqual(log.setup_ms);
+    expect(line).not.toContain("confidencial");
+    expect(line).not.toContain("privado");
   });
 
   it("agrega un mensaje de respaldo si el modelo no produce texto", async () => {

@@ -1,5 +1,5 @@
 import { buildSystemPrompt, PROMPT_VERSION } from "../agent/prompt";
-import { budgetExhaustedReply, consumeBudget, withQuotaFallback, type BudgetStatus } from "../budget";
+import { budgetExhaustedReply, consumeBudget, withGracefulFallback, type BudgetStatus } from "../budget";
 import type { Env } from "../env";
 import { invalidRequest, notFound, toApiError } from "../errors";
 import { finishStatus, initialResponse, OutputBuilder, toUsage, type Emit } from "../openresponses/builder";
@@ -52,7 +52,7 @@ export async function createResponse(body: unknown, env: Env, ctx: ExecutionCont
     model: req.model || env.AGENT_MODEL_NAME || "carlos-cv-agent",
     createdAt: nowSeconds(),
   });
-  const meta = { model: "", fallback: false };
+  const meta: ResponseMeta = { model: "", fallback: false, setupMs: null, firstTokenMs: null };
   const allowed = allowedToolNames(req.tools, req.toolChoice);
 
   const runModel = async (emit: Emit) => {
@@ -60,13 +60,15 @@ export async function createResponse(body: unknown, env: Env, ctx: ExecutionCont
     response.output = builder.items;
     let reason: FinishReason = "stop";
     let usage: TokenUsage = { input: 0, cached: 0, output: 0, reasoning: 0 };
+    const markFirstToken = () => (meta.firstTokenMs ??= Date.now() - startedAt);
+    meta.setupMs = Date.now() - startedAt;
     try {
-      // Sin presupuesto no se llama a Gemini: se responde un mensaje amable con los mismos ítems y eventos.
-      const events = budget.allowed ? withQuotaFallback(generate(params, env, deps.fetch)) : budgetExhaustedReply();
+      // Sin presupuesto no se llama a Gemini; si Gemini falla, degrada a un mensaje amable con los mismos eventos.
+      const events = budget.allowed ? withGracefulFallback(generate(params, env, deps.fetch)) : budgetExhaustedReply();
       for await (const ev of events) {
         if (ev.type === "model") Object.assign(meta, { model: ev.model, fallback: ev.fallback });
-        else if (ev.type === "text") builder.textDelta(ev.delta);
-        else if (ev.type === "function_call") builder.functionCall(ev.name, ev.args, ev.id);
+        else if (ev.type === "text") (markFirstToken(), builder.textDelta(ev.delta));
+        else if (ev.type === "function_call") (markFirstToken(), builder.functionCall(ev.name, ev.args, ev.id));
         else if (ev.type === "finish") ({ reason, usage } = ev);
       }
     } catch (err) {
@@ -148,11 +150,24 @@ export function json(data: unknown, status = 200, headers: Record<string, string
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 }
 
-/** Log estructurado (sin contenido de la conversación) para Workers Observability. */
+interface ResponseMeta {
+  model: string;
+  fallback: boolean;
+  /** ms desde que llegó la petición hasta que se llama al modelo (validación, contexto de KV, tope). */
+  setupMs: number | null;
+  /** ms desde que llegó la petición hasta el primer texto o tool call (lo que el usuario percibe como "ya respondió"). */
+  firstTokenMs: number | null;
+}
+
+/**
+ * Log estructurado para Workers Observability. Minimización de datos: nunca incluye el texto de la conversación,
+ * solo métricas, versiones y el motivo de una degradación (upstream_model = "guard:daily|quota|unavailable").
+ */
 function logResponse(
   r: ResponseResource,
-  info: { stream: boolean; meta: { model: string; fallback: boolean }; startedAt: number; turns: number; budget: BudgetStatus },
+  info: { stream: boolean; meta: ResponseMeta; startedAt: number; turns: number; budget: BudgetStatus },
 ) {
+  const latency = Date.now() - info.startedAt;
   console.log(
     JSON.stringify({
       evt: "response",
@@ -161,7 +176,11 @@ function logResponse(
       stream: info.stream,
       upstream_model: info.meta.model,
       fallback: info.meta.fallback,
-      latency_ms: Date.now() - info.startedAt,
+      degraded: info.meta.model.startsWith("guard:") ? info.meta.model.slice(6) : null,
+      latency_ms: latency,
+      setup_ms: info.meta.setupMs,
+      first_token_ms: info.meta.firstTokenMs,
+      generation_ms: info.meta.firstTokenMs === null ? null : latency - info.meta.firstTokenMs,
       turns: info.turns,
       continued: !!r.previous_response_id,
       input_tokens: r.usage?.input_tokens ?? 0,

@@ -30,7 +30,7 @@ Formato breve: contexto → decisión → alternativas descartadas → consecuen
 
 ## 4. Infraestructura: Cloudflare Workers + KV
 
-**Decisión.** Worker en el edge, KV para guardar respuestas 30 días (para `previous_response_id`), secrets para las API keys, rate limiting nativo.
+**Decisión.** Worker en el edge, KV para guardar respuestas 7 días (para `previous_response_id`; minimización de datos: basta para retomar una conversación en la semana), secrets para las API keys, rate limiting nativo.
 
 **Alternativas.** Contenedor en AWS/OCI o Vercel. Descartadas por costo operativo (servidor, TLS, escalado) para un servicio de bajo volumen. Workers da URL pública con HTTPS, escalado automático y cero mantenimiento.
 
@@ -70,7 +70,7 @@ Las evals corren tras cada deploy y diario, porque el comportamiento de un LLM p
 
 **Alternativas.** (a) Contador en KV: es eventualmente consistente (puede rebasar el tope en ráfagas) y tiene límite de una escritura por segundo por llave. (b) Devolver un error 429: la plataforma lo mostraría como falla, no como conversación. (c) Solo presupuestos de facturación en Google Cloud: avisan, pero no cortan el gasto.
 
-**Respaldo en el proveedor.** El proyecto de Google AI Studio tiene además un límite de gasto mensual. Si Gemini rechaza por cuota (429 en el modelo principal y en el de respaldo, antes de emitir texto), el agente responde un mensaje amable equivalente en lugar de un error.
+**Respaldo en el proveedor.** El proyecto de Google AI Studio tiene además un límite de gasto mensual. Si Gemini rechaza por cuota (429 en el modelo principal y en el de respaldo, antes de emitir texto), el agente responde un mensaje amable equivalente en lugar de un error. La misma degradación aplica si ambos modelos se caen (5xx, timeout, red): mensaje "falla temporal, intenta en unos minutos". Un 400 sí se devuelve como error porque es de la petición y reintentar no lo arregla.
 
 **Consecuencias.** Si el contador fallara, el agente deja pasar la petición (fail-open) y lo registra: la API key y el rate limit siguen acotando el uso y una falla de infraestructura no tumba al agente.
 

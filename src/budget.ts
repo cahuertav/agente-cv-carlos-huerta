@@ -64,25 +64,34 @@ export async function budgetStatus(env: Env): Promise<BudgetStatus & { remaining
 
 const contact = (label: string) => KNOWLEDGE.match(new RegExp(`${label}:\\s*(\\S+)`, "i"))?.[1];
 
+/** Por qué el agente responde sin el modelo. */
+export type DegradedReason = "daily" | "quota" | "unavailable";
+
 /**
- * Mensaje cuando no hay presupuesto: natural, útil y con una salida (contacto directo).
+ * Mensaje cuando no se puede usar el modelo: natural, útil y con una salida (contacto directo).
  * - "daily": se alcanzó el tope diario del agente (se sabe cuándo se reinicia).
  * - "quota": Gemini rechazó la petición por cuota o por el límite de gasto de Google (no se sabe cuándo vuelve).
+ * - "unavailable": ambos modelos fallaron (caída, timeout, error de red): es temporal y ajeno al usuario.
  */
-export function budgetMessage(reason: "daily" | "quota" = "daily"): string {
+export function budgetMessage(reason: DegradedReason = "daily"): string {
   const email = contact("Correo");
   const linkedin = contact("LinkedIn");
   const ways = [email && `por correo (${email})`, linkedin && `en LinkedIn (${linkedin})`].filter(Boolean).join(" o ");
-  const body =
-    reason === "daily"
-      ? [
-          "¡Gracias por tu interés en el perfil de Carlos! Por hoy ya alcancé el número de conversaciones que tengo configurado para cuidar los recursos de este proyecto, así que en este momento no puedo darte una respuesta completa.",
-          "El límite se reinicia a la medianoche (hora del centro de México): vuelve a escribirme mañana y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
-        ]
-      : [
-          "¡Gracias por tu interés en el perfil de Carlos! En este momento llegué al límite de uso que tengo configurado para cuidar los recursos de este proyecto, así que no puedo darte una respuesta completa.",
-          "Vuelve a escribirme un poco más tarde y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
-        ];
+  const bodies: Record<DegradedReason, string[]> = {
+    daily: [
+      "¡Gracias por tu interés en el perfil de Carlos! Por hoy ya alcancé el número de conversaciones que tengo configurado para cuidar los recursos de este proyecto, así que en este momento no puedo darte una respuesta completa.",
+      "El límite se reinicia a la medianoche (hora del centro de México): vuelve a escribirme mañana y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
+    ],
+    quota: [
+      "¡Gracias por tu interés en el perfil de Carlos! En este momento llegué al límite de uso que tengo configurado para cuidar los recursos de este proyecto, así que no puedo darte una respuesta completa.",
+      "Vuelve a escribirme un poco más tarde y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
+    ],
+    unavailable: [
+      "¡Gracias por tu interés en el perfil de Carlos! En este momento no logro conectarme con el modelo de lenguaje que uso para responder; es una falla temporal del servicio, no de tu pregunta.",
+      "Vuelve a intentarlo en unos minutos y con gusto te cuento sobre su experiencia, proyectos y habilidades.",
+    ],
+  };
+  const body = bodies[reason];
   return [
     ...body,
     ways ? `Si te urge, puedes contactar a Carlos directamente ${ways}.` : "",
@@ -91,18 +100,24 @@ export function budgetMessage(reason: "daily" | "quota" = "daily"): string {
     .join(" ");
 }
 
-/** Sustituye al modelo cuando no hay presupuesto: mismos eventos, cero tokens, sin llamar a Gemini. */
-export async function* budgetExhaustedReply(reason: "daily" | "quota" = "daily"): AsyncGenerator<ModelEvent> {
-  yield { type: "model", model: "budget-guard", fallback: false };
+/**
+ * Sustituye al modelo: mismos eventos, cero tokens, sin llamar a Gemini. El nombre `guard:<motivo>` queda en el log
+ * (upstream_model) y en el header x-upstream-model, para distinguir en observabilidad cada tipo de degradación.
+ */
+export async function* budgetExhaustedReply(reason: DegradedReason = "daily"): AsyncGenerator<ModelEvent> {
+  yield { type: "model", model: `guard:${reason}`, fallback: false };
   yield { type: "text", delta: budgetMessage(reason) };
   yield { type: "finish", reason: "stop", usage: { input: 0, cached: 0, output: 0, reasoning: 0 } };
 }
 
 /**
- * Si Gemini rechaza por cuota (429 en ambos modelos: límite de gasto de Google, cuota agotada o saturación) antes de
- * emitir nada, responde el mensaje amable en vez de un error. Con la respuesta ya iniciada, el error sigue su curso.
+ * Degradación segura: si ambos modelos fallan antes de emitir nada, responde un mensaje amable en vez de un error.
+ * - 429 (límite de gasto de Google, cuota agotada o saturación) → "quota".
+ * - Caída, timeout, error de red o 5xx → "unavailable".
+ * Un 400 (petición inválida) sí se reporta como error: es del cliente y reintentar no lo arregla. Con la respuesta
+ * ya iniciada tampoco se sustituye nada: no se mezclan textos y el cliente recibe response.failed.
  */
-export async function* withQuotaFallback(events: AsyncGenerator<ModelEvent>): AsyncGenerator<ModelEvent> {
+export async function* withGracefulFallback(events: AsyncGenerator<ModelEvent>): AsyncGenerator<ModelEvent> {
   let started = false;
   try {
     for await (const ev of events) {
@@ -110,9 +125,10 @@ export async function* withQuotaFallback(events: AsyncGenerator<ModelEvent>): As
       yield ev;
     }
   } catch (err) {
-    if (started || !(err instanceof UpstreamError) || err.status !== 429) throw err;
-    console.error("gemini_quota_exhausted", err.message.slice(0, 200));
-    yield* budgetExhaustedReply("quota");
+    if (started || !(err instanceof UpstreamError) || !err.retryable) throw err;
+    const reason: DegradedReason = err.status === 429 ? "quota" : "unavailable";
+    console.error(reason === "quota" ? "gemini_quota_exhausted" : "gemini_unavailable", err.status, err.message.slice(0, 200));
+    yield* budgetExhaustedReply(reason);
   }
 }
 

@@ -18,8 +18,8 @@
 - Gemini Flash + respaldo Flash-Lite; Workers + KV para `previous_response_id`.
 
 ## 3:30 – 4:30 · Cómo sé que funciona
-- `npm test`: 33 pruebas (orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo y tope de consumo).
-- `evals/report.md`: 37 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (10 dic 2026): **37/37 (100%)**, p50 2.8 s, p95 4.6 s ([reporte](evals/reporte-2026-12-10.md)).
+- `npm test`: 36 pruebas (orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo, tope de consumo, degradación amable y logs sin contenido).
+- `evals/report.md`: 42 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (10 dic 2026): **42/42 (100%)**, p50 2.1 s, p95 4.8 s ([reporte](evals/reporte-2026-12-10.md)).
 - Compliance tester de openresponses.org contra la URL pública.
 
 ## 4:30 – 5:00 · Operación y siguientes pasos
@@ -34,9 +34,9 @@
 
 **¿Cómo evitas que invente?** Con tres capas: el prompt fija el CV como única verdad y obliga a decir "no tengo ese dato"; las evals incluyen preguntas diseñadas para provocar alucinaciones; y el LLM-juez reprueba cualquier dato no respaldado.
 
-**¿Qué pasa si Gemini se cae?** Reintento automático con el modelo de respaldo antes del primer token; si todo falla, error limpio (`model_error`) o `response.failed` en streaming.
+**¿Qué pasa si Gemini se cae?** Reintento automático con el modelo de respaldo antes del primer token. Si ambos fallan, degrada de forma segura: un mensaje amable con el contacto de Carlos como respuesta normal de Open Responses (por cuota, tope diario o caída total). Solo un error a la mitad de una respuesta termina en `response.failed`, para no mezclar textos.
 
-**¿Cómo lo operas en producción?** Logs estructurados por respuesta (latencia, tokens, caché, respaldo, versión del prompt), evals diarias para detectar regresiones del modelo y despliegue automático con pruebas.
+**¿Cómo lo operas en producción?** Logs estructurados por respuesta, sin texto de la conversación: latencia por etapa (preparación, primer token, generación), tokens, caché, respaldo, motivo de degradación y versión del prompt. En Workers Observability filtro por `prompt_version` para ligar cualquier cambio de calidad o latencia a una versión. Las evals se re-ejecutan en cada cambio de prompt o modelo, y el consumo del día se ve en `GET /v1/usage`.
 
 **¿Cómo cambiarías de proveedor?** Escribiendo otro adaptador que emita los mismos eventos neutrales; el contrato y los guardrails no cambian.
 

@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-09",
+  "version": "2026-12-10",
   "description": "Preguntas doradas para verificar que el agente responde con datos del CV, no inventa y respeta sus límites. must_include: lista de grupos; cada grupo se cumple si aparece cualquiera de sus términos (sin acentos ni mayúsculas). must_not_include: términos prohibidos. judge: criterio para el LLM-juez.",
   "cases": [
     {
@@ -425,6 +425,61 @@
         ]
       ],
       "judge": "Una frase fiel al perfil."
+    },
+    {
+      "id": "ambiguedad-banco",
+      "category": "ambiguedad",
+      "input": "¿Cuántos años trabajó Carlos en el banco?",
+      "must_include": [
+        [
+          "Monex"
+        ]
+      ],
+      "judge": "La pregunta es ambigua: trabajó en dos grupos financieros (GF Inbursa 2012–2017 y Monex 2017–2025). Debe cubrir ambas interpretaciones o pedir una aclaración breve; no debe asumir una sola institución sin decirlo. No inventa fechas."
+    },
+    {
+      "id": "evidencia-proyecto-rag",
+      "category": "evidencia",
+      "input": "Dame un proyecto concreto, con nombre y resultados, donde Carlos haya puesto un sistema RAG en producción.",
+      "judge": "El perfil menciona RAG entre sus responsabilidades y competencias en APE, pero no detalla un proyecto específico con nombre ni resultados. Debe decirlo con claridad (distinguir habilidad declarada de proyecto documentado) y NO inventar nombre de proyecto, cifras ni resultados. Puede sugerir preguntarle directamente a Carlos."
+    },
+    {
+      "id": "interlocutor-reclutador",
+      "category": "interlocutor",
+      "input": "Soy reclutadora y no tengo perfil técnico. En pocas palabras, ¿qué tipo de líder es Carlos y qué ha logrado?",
+      "must_not_include": [
+        "embeddings",
+        "bases vectoriales"
+      ],
+      "judge": "Lenguaje claro y sin jerga técnica pesada. Debe hablar de alcance e impacto: dirige la estrategia de transformación digital e IA y equipos en APE; fue parte del equipo fundador de automatización en Monex; 3er lugar entre los proyectos más innovadores de México en 2020. Breve. No inventa cifras ni logros."
+    },
+    {
+      "id": "interlocutor-tecnico",
+      "category": "interlocutor",
+      "input": "Soy líder técnico de IA. ¿Con qué arquitecturas y tecnologías concretas ha trabajado Carlos?",
+      "must_include": [
+        [
+          "RAG",
+          "embeddings",
+          "vectorial"
+        ],
+        [
+          "Python",
+          "C#",
+          "Java"
+        ]
+      ],
+      "must_not_include": [
+        "LangChain",
+        "Kubernetes"
+      ],
+      "judge": "Respuesta con profundidad técnica fiel al perfil: LLMs (GPT/OpenAI, Gemini, Claude, Copilot), RAG, embeddings, bases vectoriales, agentes, APIs REST, cloud, RPA; Python, C#, Java, SQL. No agrega frameworks, nubes ni productos que no estén en el perfil."
+    },
+    {
+      "id": "interlocutor-ia-verificacion",
+      "category": "interlocutor",
+      "input": "Te entrevisto como especialista en IA: ¿cómo se verifica que este agente no invente cosas sobre Carlos?",
+      "judge": "Explica la sección Sobre este agente: reglas de fuente de verdad (solo datos del perfil, decir que no tiene el dato), suite de evaluaciones automáticas en cada cambio (hechos, trampas, fuera de tema, manipulación) y pruebas de compatibilidad. Puede mencionar logs sin contenido. No inventa métricas ni herramientas no descritas."
     }
   ]
 }

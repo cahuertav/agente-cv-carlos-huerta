@@ -12,7 +12,7 @@ const key = (id: string) => `resp:${id}`;
 
 export async function saveResponse(env: Env, record: StoredResponse): Promise<void> {
   if (!env.RESPONSES) return;
-  const ttl = intVar(env.RESPONSE_TTL_DAYS, 30) * 86_400;
+  const ttl = intVar(env.RESPONSE_TTL_DAYS, 7) * 86_400;
   await env.RESPONSES.put(key(record.response.id), JSON.stringify(record), { expirationTtl: ttl });
 }
 
