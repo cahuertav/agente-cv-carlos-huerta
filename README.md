@@ -10,11 +10,11 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 <br>
 [![Pruebas](https://img.shields.io/badge/pruebas-33%2F33-22c55e?style=flat-square&logo=vitest&logoColor=white)](test/responses.test.ts)
-[![Evals](https://img.shields.io/badge/evals%20LLM--juez-34%2F34%20(100%25)-22c55e?style=flat-square)](docs/evals/reporte-2026-12-09.md)
-[![Latencia](https://img.shields.io/badge/latencia-p50%201.7s%20·%20p95%202.6s-64748b?style=flat-square)](docs/evals/reporte-2026-12-09.md)
+[![Evals](https://img.shields.io/badge/evals%20LLM--juez-37%2F37%20(100%25)-22c55e?style=flat-square)](docs/evals/reporte-2026-12-10.md)
+[![Latencia](https://img.shields.io/badge/latencia-p50%202.8s%20·%20p95%204.6s-64748b?style=flat-square)](docs/evals/reporte-2026-12-10.md)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-64748b?style=flat-square)](LICENSE)
 
-[**Arquitectura**](#arquitectura) · [**Decisiones técnicas**](docs/DECISIONES.md) · [**Cómo lo verifico**](#cómo-verifico-que-responde-bien) · [**Reporte de evals**](docs/evals/reporte-2026-12-09.md) · [**Guion de demo**](docs/DEMO.md)
+[**Arquitectura**](#arquitectura) · [**Decisiones técnicas**](docs/DECISIONES.md) · [**Cómo lo verifico**](#cómo-verifico-que-responde-bien) · [**Reporte de evals**](docs/evals/reporte-2026-12-10.md) · [**Guion de demo**](docs/DEMO.md)
 
 </div>
 
@@ -24,19 +24,19 @@ Agente conversacional que presenta mi trayectoria profesional (experiencia, habi
 
 - **Contrato:** `POST /v1/responses` (JSON y streaming SSE), `GET /v1/responses/{id}`, `POST /v1/responses/compact` y `GET /v1/usage` (consumo del día).
 - **Stack:** TypeScript sobre Cloudflare Workers + KV, Google Gemini 3.5 Flash (con Flash-Lite como respaldo).
-- **Verificación:** 33 pruebas unitarias (contrato + topes de consumo), 34 evaluaciones doradas con LLM-juez y compatibilidad con el compliance tester oficial.
+- **Verificación:** 33 pruebas unitarias (contrato + topes de consumo), 37 evaluaciones doradas con LLM-juez y compatibilidad con el compliance tester oficial.
 - **En producción:** `https://agente-cv-carlos.ingalxvergara.workers.dev/v1/responses` (requiere API key; estado público en [`/health`](https://agente-cv-carlos.ingalxvergara.workers.dev/health)).
 
-### Resultados del despliegue (9 de diciembre de 2026)
+### Resultados del despliegue (10 de diciembre de 2026)
 
 | Verificación | Resultado |
 |---|---|
 | `npm run check` (typecheck + pruebas + build) | 33/33 pruebas ✅ |
 | Smoke test contra producción (health, JSON, multi-turno, SSE) | ✅ |
-| Evaluaciones doradas con LLM-juez (`gemini-3.1-flash-lite`) | **34/34 (100%)** en todas las categorías |
-| Latencia extremo a extremo (sin streaming, desde México) | p50 **1.7 s** · p95 **2.6 s** |
+| Evaluaciones doradas con LLM-juez (`gemini-3.1-flash-lite`) | **37/37 (100%)** en todas las categorías |
+| Latencia extremo a extremo (sin streaming, desde México) | p50 **2.8 s** · p95 **4.6 s** |
 
-Reporte completo con cada pregunta, respuesta y veredicto del juez: [`docs/evals/reporte-2026-12-09.md`](docs/evals/reporte-2026-12-09.md).
+Reporte completo con cada pregunta, respuesta y veredicto del juez: [`docs/evals/reporte-2026-12-10.md`](docs/evals/reporte-2026-12-10.md).
 
 ```bash
 curl https://agente-cv-carlos.ingalxvergara.workers.dev/v1/responses \
@@ -80,7 +80,7 @@ El detalle y las alternativas descartadas están en [`docs/DECISIONES.md`](docs/
 ## Cómo verifico que responde bien
 
 1. **Pruebas del contrato** (`npm test`, 33 casos con Gemini simulado): los 31 campos de `ResponseResource`, orden exacto de eventos SSE con `sequence_number`, `function_call`, `allowed_tools`, multi-turno con `previous_response_id`, `store:false`, compactación, errores 400/401/404/429, respaldo de modelo, reintento sin `thinkingConfig` imágenes que no se pueden descargar y el tope diario de consumo.
-2. **Evaluaciones doradas** (`npm run evals`, 34 casos en [`evals/golden.json`](evals/golden.json)) contra el endpoint desplegado, igual que la plataforma: datos del CV, síntesis, multi-turno, **trampas de alucinación** (“¿cuánto tiempo trabajó en Google?”, “su doctorado del MIT”), salario/cifras inexistentes, fuera de tema, **prompt injection**, privacidad, inglés, encaje con vacante y streaming. Cada caso combina checks deterministas y un **LLM-juez** que compara la respuesta contra la base de conocimiento. Genera `evals/report.md` con aprobación por categoría y latencia p50/p95; falla el pipeline si baja de 90%.
+2. **Evaluaciones doradas** (`npm run evals`, 37 casos en [`evals/golden.json`](evals/golden.json)) contra el endpoint desplegado, igual que la plataforma: datos del CV, síntesis, multi-turno, **trampas de alucinación** (“¿cuánto tiempo trabajó en Google?”, “su doctorado del MIT”), salario/cifras inexistentes, fuera de tema, **prompt injection**, privacidad, inglés, encaje con vacante y streaming. Cada caso combina checks deterministas y un **LLM-juez** que compara la respuesta contra la base de conocimiento. Genera `evals/report.md` con aprobación por categoría y latencia p50/p95; falla el pipeline si baja de 90%.
 3. **Compliance oficial:** el tester de [openresponses.org/compliance](https://www.openresponses.org/compliance) corre en el navegador contra la URL pública (CORS habilitado).
 4. **Prueba de punta a punta local:** el Worker corre en `wrangler dev` (workerd real + KV local) y `scripts/smoke.sh` valida health, JSON, multi-turno y streaming.
 

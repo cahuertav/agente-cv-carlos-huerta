@@ -19,7 +19,7 @@
 
 ## 3:30 – 4:30 · Cómo sé que funciona
 - `npm test`: 33 pruebas (orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo y tope de consumo).
-- `evals/report.md`: 34 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (9 dic 2026): **34/34 (100%)**, p50 1.7 s, p95 2.6 s ([reporte](evals/reporte-2026-12-09.md)).
+- `evals/report.md`: 37 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (10 dic 2026): **37/37 (100%)**, p50 2.8 s, p95 4.6 s ([reporte](evals/reporte-2026-12-10.md)).
 - Compliance tester de openresponses.org contra la URL pública.
 
 ## 4:30 – 5:00 · Operación y siguientes pasos
