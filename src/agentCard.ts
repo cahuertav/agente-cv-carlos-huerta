@@ -10,9 +10,12 @@ import type { Env } from "./env";
  * Se incluyen los campos del formato actual (supportedInterfaces) y del anterior (url, preferredTransport,
  * additionalInterfaces) porque los clientes todavía leen uno u otro.
  */
+/** Ninguna spec fija el nombre del binding de Open Responses; se anuncian las grafías comunes, todas al mismo URL. */
+const OPEN_RESPONSES_BINDINGS = ["openresponses", "open-responses", "OpenResponses", "OPEN_RESPONSES", "open_responses"];
+const OPEN_RESPONSES_SPEC = "https://www.openresponses.org/specification";
+
 export function agentCard(origin: string, env: Env) {
   const base = `${origin}/v1`;
-  const binding = "OPEN_RESPONSES";
   return {
     protocolVersion: "0.3.0",
     name: "Agente CV · Carlos Huerta",
@@ -20,14 +23,21 @@ export function agentCard(origin: string, env: Env) {
       "Conversa sobre la trayectoria, experiencia, habilidades y proyectos de Carlos Alejandro Huerta Vergara. Responde solo con datos de su CV y dice cuándo no tiene un dato.",
     version: PROMPT_VERSION,
     url: base,
-    preferredTransport: binding,
-    supportedInterfaces: [{ url: base, protocolBinding: binding, spec: "https://www.openresponses.org/specification" }],
-    additionalInterfaces: [{ url: base, transport: binding }],
-    openResponses: { baseUrl: base, endpoint: `${base}/responses`, model: env.AGENT_MODEL_NAME ?? "carlos-cv-agent" },
+    preferredTransport: OPEN_RESPONSES_BINDINGS[0],
+    supportedInterfaces: OPEN_RESPONSES_BINDINGS.map((b) => ({ url: base, protocolBinding: b, protocolVersion: "1.0", spec: OPEN_RESPONSES_SPEC })),
+    additionalInterfaces: OPEN_RESPONSES_BINDINGS.map((b) => ({ url: base, transport: b })),
+    openResponses: { baseUrl: base, url: base, endpoint: `${base}/responses`, model: env.AGENT_MODEL_NAME ?? "carlos-cv-agent", spec: OPEN_RESPONSES_SPEC },
     provider: { organization: "Carlos Alejandro Huerta Vergara", url: env.REPO_URL || origin },
     documentationUrl: env.REPO_URL || undefined,
     iconUrl: undefined,
-    capabilities: { streaming: true, pushNotifications: false, stateTransitionHistory: false },
+    capabilities: {
+      streaming: true,
+      pushNotifications: false,
+      stateTransitionHistory: false,
+      extensions: [
+        { uri: OPEN_RESPONSES_SPEC, description: "Interfaz Open Responses", required: false, params: { baseUrl: base, endpoint: `${base}/responses` } },
+      ],
+    },
     securitySchemes: {
       bearer: { type: "http", scheme: "bearer", description: "API key del agente en Authorization: Bearer <API_KEY>." },
     },
