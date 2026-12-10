@@ -18,8 +18,8 @@
 - Gemini Flash + respaldo Flash-Lite; Workers + KV para `previous_response_id`.
 
 ## 3:30 – 4:30 · Cómo sé que funciona
-- `npm test`: 26 pruebas del contrato (orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo).
-- `evals/report.md`: 32 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (9 dic 2026): **32/32 (100%)**, p50 2.5 s, p95 5.0 s ([reporte](evals/reporte-2026-12-09.md)).
+- `npm test`: 31 pruebas (orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo y tope de consumo).
+- `evals/report.md`: 34 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (9 dic 2026): **34/34 (100%)**, p50 1.7 s, p95 2.6 s ([reporte](evals/reporte-2026-12-09.md)).
 - Compliance tester de openresponses.org contra la URL pública.
 
 ## 4:30 – 5:00 · Operación y siguientes pasos
@@ -40,4 +40,4 @@
 
 **¿Cómo cambiarías de proveedor?** Escribiendo otro adaptador que emita los mismos eventos neutrales; el contrato y los guardrails no cambian.
 
-**¿Cuánto cuesta?** En el plan gratuito de Gemini, nada. En el plan de pago, cada pregunta envía ~5 mil tokens (reglas + CV) y recibe unos cientos: alrededor de un centavo de dólar con 3.5 Flash, menos con el caché implícito porque el prefijo del prompt es estable. El tope de tokens y el rate limit acotan el peor caso.
+**¿Cuánto cuesta?** En el plan gratuito de Gemini, nada. En el plan de pago, cada pregunta envía ~5 mil tokens (reglas + CV) y recibe unos cientos: alrededor de un centavo de dólar con 3.5 Flash, menos con el caché implícito porque el prefijo del prompt es estable. El tope de tokens y el rate limit acotan el peor caso. Además hay un tope diario de respuestas (200 por defecto): al alcanzarlo el agente ya no llama a Gemini y responde un mensaje amable con el contacto de Carlos, así que el gasto máximo por día está acotado por diseño.

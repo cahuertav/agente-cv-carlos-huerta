@@ -80,3 +80,31 @@ export const RESPONSE_FIELDS = [
   "presence_penalty", "frequency_penalty", "top_logprobs", "temperature", "reasoning", "usage", "max_output_tokens",
   "max_tool_calls", "store", "background", "service_tier", "metadata", "safety_identifier", "prompt_cache_key",
 ];
+
+/** Almacenamiento en memoria con la API que usa el Durable Object del tope diario. */
+export class MemoryStorage {
+  map = new Map<string, unknown>();
+  async get<T>(key: string) {
+    return this.map.get(key) as T | undefined;
+  }
+  async put(key: string, value: unknown) {
+    this.map.set(key, value);
+  }
+  async list<T>({ prefix = "" }: { prefix?: string } = {}) {
+    return new Map([...this.map].filter(([k]) => k.startsWith(prefix))) as Map<string, T>;
+  }
+  async delete(keys: string | string[]) {
+    for (const k of Array.isArray(keys) ? keys : [keys]) this.map.delete(k);
+  }
+}
+
+/** Namespace de Durable Object simulado: todas las llamadas llegan a una sola instancia de UsageBudget. */
+export function makeBudget(Budget: new (state: DurableObjectState) => { fetch(r: Request): Promise<Response> }) {
+  const storage = new MemoryStorage();
+  const instance = new Budget({ storage } as unknown as DurableObjectState);
+  const ns = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: (url: string, init?: RequestInit) => instance.fetch(new Request(url, init)) }),
+  } as unknown as DurableObjectNamespace;
+  return { ns, storage, instance };
+}

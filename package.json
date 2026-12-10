@@ -19,6 +19,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "chat": "node scripts/chat.mjs",
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

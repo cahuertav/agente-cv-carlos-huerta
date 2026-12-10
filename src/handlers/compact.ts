@@ -1,3 +1,4 @@
+import { consumeBudget } from "../budget";
 import type { Env } from "../env";
 import { invalidRequest } from "../errors";
 import { toUsage } from "../openresponses/builder";
@@ -25,7 +26,9 @@ export async function compactResponse(body: unknown, env: Env, deps: Deps = { fe
   const text = transcript(turns);
   let summary = "";
   let usage: TokenUsage = { input: 0, cached: 0, output: 0, reasoning: 0 };
-  try {
+  // Sin presupuesto se usa directamente el respaldo determinista (sin llamar a Gemini).
+  const budget = await consumeBudget(env);
+  if (budget.allowed) try {
     const events = generate(
       {
         system: COMPACT_PROMPT,

@@ -16,6 +16,10 @@ export interface Env {
 
   /** Respuestas guardadas para previous_response_id. Opcional: sin KV el agente funciona sin estado. */
   RESPONSES?: KVNamespace;
+  /** Tope diario de llamadas al modelo (protege los créditos de Gemini). Sin valor o "0": sin tope. */
+  DAILY_REQUEST_LIMIT?: string;
+  /** Durable Object con el contador del tope diario (ver src/budget.ts). Opcional. */
+  BUDGET?: DurableObjectNamespace;
   /** Rate limiting por IP. Opcional. */
   RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }

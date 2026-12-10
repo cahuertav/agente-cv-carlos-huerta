@@ -1,9 +1,13 @@
 import { KNOWLEDGE, PROMPT_VERSION } from "./agent/prompt";
+import { budgetStatus } from "./budget";
 import type { Env } from "./env";
 import { ApiError, invalidRequest, notFound, toApiError } from "./errors";
 import { compactResponse } from "./handlers/compact";
 import { createResponse, getResponse, json } from "./handlers/responses";
 import { safeEqual } from "./util";
+
+// El runtime necesita la clase del Durable Object exportada desde el módulo principal.
+export { UsageBudget } from "./budget";
 
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
@@ -40,6 +44,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (method === "POST" && ["/v1/responses/compact", "/responses/compact"].includes(path)) {
     return compactResponse(await readJson(request), env);
   }
+  if (method === "GET" && ["/v1/usage", "/usage"].includes(path)) return json(await budgetStatus(env));
   const match = path.match(/^\/(?:v1\/)?responses\/(resp_[A-Za-z0-9]+)$/);
   if (method === "GET" && match) return getResponse(match[1], env);
 
@@ -82,6 +87,7 @@ function info(env: Env) {
       retrieve: "GET /v1/responses/{id}",
       compact: "POST /v1/responses/compact",
       health: "GET /health",
+      usage: "GET /v1/usage (consumo del día contra el tope diario)",
     },
     auth: env.AGENT_API_KEY ? "Authorization: Bearer <API_KEY>" : "none",
     model: env.AGENT_MODEL_NAME ?? "carlos-cv-agent",

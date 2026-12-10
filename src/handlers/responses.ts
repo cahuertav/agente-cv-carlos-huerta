@@ -1,4 +1,5 @@
 import { buildSystemPrompt, PROMPT_VERSION } from "../agent/prompt";
+import { budgetExhaustedReply, consumeBudget, type BudgetStatus } from "../budget";
 import type { Env } from "../env";
 import { invalidRequest, notFound, toApiError } from "../errors";
 import { finishStatus, initialResponse, OutputBuilder, toUsage, type Emit } from "../openresponses/builder";
@@ -30,6 +31,9 @@ export async function createResponse(body: unknown, env: Env, ctx: ExecutionCont
   const { turns, systemTexts } = itemsToTurns(context);
   if (turns.length === 0) throw invalidRequest("Falta un mensaje de usuario en `input`.", "input", "missing_required_parameter");
 
+  // Se reserva el presupuesto solo para peticiones válidas que de verdad llamarían al modelo.
+  const budget = await consumeBudget(env);
+
   const cap = intVar(env.MAX_OUTPUT_TOKENS, 1500);
   const params: GenerateParams = {
     system: buildSystemPrompt({
@@ -57,7 +61,9 @@ export async function createResponse(body: unknown, env: Env, ctx: ExecutionCont
     let reason: FinishReason = "stop";
     let usage: TokenUsage = { input: 0, cached: 0, output: 0, reasoning: 0 };
     try {
-      for await (const ev of generate(params, env, deps.fetch)) {
+      // Sin presupuesto no se llama a Gemini: se responde un mensaje amable con los mismos ítems y eventos.
+      const events = budget.allowed ? generate(params, env, deps.fetch) : budgetExhaustedReply();
+      for await (const ev of events) {
         if (ev.type === "model") Object.assign(meta, { model: ev.model, fallback: ev.fallback });
         else if (ev.type === "text") builder.textDelta(ev.delta);
         else if (ev.type === "function_call") builder.functionCall(ev.name, ev.args, ev.id);
@@ -72,7 +78,7 @@ export async function createResponse(body: unknown, env: Env, ctx: ExecutionCont
   };
 
   const persist = () => (req.store ? saveResponse(env, { response, context }) : Promise.resolve());
-  const log = () => logResponse(response, { stream: req.stream, meta, startedAt, turns: params.turns.length });
+  const log = () => logResponse(response, { stream: req.stream, meta, startedAt, turns: params.turns.length, budget });
 
   if (!req.stream) {
     try {
@@ -145,7 +151,7 @@ export function json(data: unknown, status = 200, headers: Record<string, string
 /** Log estructurado (sin contenido de la conversación) para Workers Observability. */
 function logResponse(
   r: ResponseResource,
-  info: { stream: boolean; meta: { model: string; fallback: boolean }; startedAt: number; turns: number },
+  info: { stream: boolean; meta: { model: string; fallback: boolean }; startedAt: number; turns: number; budget: BudgetStatus },
 ) {
   console.log(
     JSON.stringify({
@@ -163,6 +169,9 @@ function logResponse(
       output_tokens: r.usage?.output_tokens ?? 0,
       tool_calls: r.output.filter((o) => o.type === "function_call").length,
       error: r.error?.code ?? null,
+      budget_blocked: !info.budget.allowed,
+      budget_used: info.budget.used,
+      budget_limit: info.budget.limit,
       prompt_version: PROMPT_VERSION,
     }),
   );

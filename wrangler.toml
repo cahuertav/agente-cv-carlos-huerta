@@ -16,6 +16,9 @@ GEMINI_THINKING_LEVEL = "low"
 AGENT_MODEL_NAME = "carlos-cv-agent"
 # Tope de tokens de salida por respuesta (controla costo y latencia).
 MAX_OUTPUT_TOKENS = "1500"
+# Tope diario de respuestas generadas con Gemini (protege los créditos). Se reinicia a medianoche, hora del centro de México.
+# Al llegar al tope el agente responde un mensaje amable sin llamar al modelo. "0" = sin tope.
+DAILY_REQUEST_LIMIT = "200"
 # Días que se conserva una respuesta para continuar la conversación con previous_response_id.
 RESPONSE_TTL_DAYS = "30"
 # URL del repositorio público (se muestra en GET /).
@@ -31,6 +34,15 @@ REPO_URL = "https://github.com/cahuertav/agente-cv-carlos-huerta"
 [[kv_namespaces]]
 binding = "RESPONSES"
 id = "b6e2f5bf2e334f0aaf4ca7394a750cd6"
+
+# Contador del tope diario (Durable Object con consistencia fuerte; ver src/budget.ts).
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "UsageBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UsageBudget"]
 
 # Límite de peticiones por IP (protección de costo y abuso).
 [[ratelimits]]

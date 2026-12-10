@@ -62,7 +62,17 @@ Las evals corren tras cada deploy y diario, porque el comportamiento de un LLM p
 - Los logs no guardan el contenido de las conversaciones, solo métricas.
 - Los proyectos de APE se describen de forma general, sin datos internos.
 
-## 9. Lo que decidí no hacer (todavía)
+## 9. Tope diario de consumo
+
+**Contexto.** El endpoint es público (con API key) y cada respuesta consume tokens de Gemini. El rate limit por IP evita ráfagas, pero no acota el gasto total de un día.
+
+**Decisión.** Un tope diario de respuestas generadas (`DAILY_REQUEST_LIMIT`, 200 por defecto) con el contador en un **Durable Object**: un solo punto de verdad con consistencia fuerte, así que el tope se respeta aunque lleguen peticiones simultáneas desde varias regiones. Al alcanzarlo, el agente **no llama al modelo**: emite un mensaje amable (con el contacto de Carlos) por el mismo camino de ítems y eventos que una respuesta normal, para que cualquier cliente Open Responses lo muestre en el chat sin tratarlo como error. El contador se reinicia a medianoche (hora del centro de México) y `GET /v1/usage` reporta el consumo.
+
+**Alternativas.** (a) Contador en KV: es eventualmente consistente (puede rebasar el tope en ráfagas) y tiene límite de una escritura por segundo por llave. (b) Devolver un error 429: la plataforma lo mostraría como falla, no como conversación. (c) Solo presupuestos de facturación en Google Cloud: avisan, pero no cortan el gasto.
+
+**Consecuencias.** Si el contador fallara, el agente deja pasar la petición (fail-open) y lo registra: la API key y el rate limit siguen acotando el uso y una falla de infraestructura no tumba al agente.
+
+## 10. Lo que decidí no hacer (todavía)
 
 - **Transporte WebSocket** (opcional en la spec): HTTP + SSE cubre a la plataforma.
 - **UI propia:** la plataforma del reto ya tiene el chat; el valor está en el backend.
