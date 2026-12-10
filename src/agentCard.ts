@@ -11,7 +11,15 @@ import type { Env } from "./env";
  * additionalInterfaces) porque los clientes todavía leen uno u otro.
  */
 /** Ninguna spec fija el nombre del binding de Open Responses; se anuncian las grafías comunes, todas al mismo URL. */
-const OPEN_RESPONSES_BINDINGS = ["openresponses", "open-responses", "OpenResponses", "OPEN_RESPONSES", "open_responses"];
+const OPEN_RESPONSES_BINDINGS = [
+  "openresponses",
+  "open-responses",
+  "OpenResponses",
+  "OPEN_RESPONSES",
+  "open_responses",
+  "https://openresponses.org",
+  "https://www.openresponses.org",
+];
 const OPEN_RESPONSES_SPEC = "https://www.openresponses.org/specification";
 
 export function agentCard(origin: string, env: Env) {
@@ -34,9 +42,12 @@ export function agentCard(origin: string, env: Env) {
       streaming: true,
       pushNotifications: false,
       stateTransitionHistory: false,
-      extensions: [
-        { uri: OPEN_RESPONSES_SPEC, description: "Interfaz Open Responses", required: false, params: { baseUrl: base, endpoint: `${base}/responses` } },
-      ],
+      extensions: ["https://openresponses.org", "https://www.openresponses.org", OPEN_RESPONSES_SPEC].map((uri) => ({
+        uri,
+        description: "Interfaz Open Responses",
+        required: false,
+        params: { baseUrl: base, endpoint: `${base}/responses` },
+      })),
     },
     securitySchemes: {
       bearer: { type: "http", scheme: "bearer", description: "API key del agente en Authorization: Bearer <API_KEY>." },

@@ -32,7 +32,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   // Rutas públicas
   if (method === "GET" && path === "/") return json(info(env));
   if (method === "GET" && ["/.well-known/agent-card.json", "/.well-known/agent.json"].includes(path)) {
-    return json(agentCard(url.origin, env), 200, { "cache-control": "public, max-age=300" });
+    return json(agentCard(url.origin, env), 200, { "cache-control": "no-store" });
   }
   if (method === "GET" && path === "/health") {
     return json({ status: "ok", model: env.GEMINI_MODEL, fallback_model: env.GEMINI_FALLBACK_MODEL ?? null, kv: !!env.RESPONSES, prompt_version: PROMPT_VERSION });
