@@ -18,7 +18,7 @@
 - Gemini Flash + respaldo Flash-Lite; Workers + KV para `previous_response_id`.
 
 ## 3:30 – 4:30 · Cómo sé que funciona
-- `npm test`: 36 pruebas (orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo, tope de consumo, degradación amable y logs sin contenido).
+- `npm test`: 37 pruebas (tarjeta de agente, orden de eventos SSE, 31 campos, tools, imágenes, multi-turno, errores, respaldo, tope de consumo, degradación amable y logs sin contenido).
 - `evals/report.md`: 42 casos con LLM-juez, aprobación por categoría y latencia p50/p95. Último resultado contra producción (10 dic 2026): **42/42 (100%)**, p50 2.1 s, p95 4.8 s ([reporte](evals/reporte-2026-12-10.md)).
 - Compliance tester de openresponses.org contra la URL pública.
 

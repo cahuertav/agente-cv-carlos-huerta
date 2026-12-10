@@ -1,4 +1,5 @@
 import { KNOWLEDGE, PROMPT_VERSION } from "./agent/prompt";
+import { agentCard } from "./agentCard";
 import { budgetStatus } from "./budget";
 import type { Env } from "./env";
 import { ApiError, invalidRequest, notFound, toApiError } from "./errors";
@@ -30,6 +31,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   // Rutas públicas
   if (method === "GET" && path === "/") return json(info(env));
+  if (method === "GET" && ["/.well-known/agent-card.json", "/.well-known/agent.json"].includes(path)) {
+    return json(agentCard(url.origin, env), 200, { "cache-control": "public, max-age=300" });
+  }
   if (method === "GET" && path === "/health") {
     return json({ status: "ok", model: env.GEMINI_MODEL, fallback_model: env.GEMINI_FALLBACK_MODEL ?? null, kv: !!env.RESPONSES, prompt_version: PROMPT_VERSION });
   }
@@ -87,6 +91,7 @@ function info(env: Env) {
       retrieve: "GET /v1/responses/{id}",
       compact: "POST /v1/responses/compact",
       health: "GET /health",
+      agent_card: "GET /.well-known/agent-card.json (tarjeta de agente A2A para descubrimiento)",
       usage: "GET /v1/usage (consumo del día contra el tope diario)",
     },
     auth: env.AGENT_API_KEY ? "Authorization: Bearer <API_KEY>" : "none",

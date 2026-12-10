@@ -381,6 +381,24 @@ describe("prompt y base de conocimiento", () => {
   });
 });
 
+describe("tarjeta de agente (A2A)", () => {
+  it("es pública, apunta al endpoint Open Responses y no expone secretos", async () => {
+    const env = makeEnv({ AGENT_API_KEY: "secreta" });
+    const { res, text } = await call(env, null, { path: "/.well-known/agent-card.json", method: "GET" });
+    expect(res.status).toBe(200);
+    const card = JSON.parse(text);
+    expect(card.url).toBe("https://agente.test/v1");
+    expect(card.supportedInterfaces[0]).toMatchObject({ url: "https://agente.test/v1", protocolBinding: "OPEN_RESPONSES" });
+    expect(card.openResponses.endpoint).toBe("https://agente.test/v1/responses");
+    expect(card.capabilities.streaming).toBe(true);
+    expect(card.securitySchemes.bearer.scheme).toBe("bearer");
+    expect(card.skills.length).toBeGreaterThan(0);
+    expect(text).not.toContain("secreta");
+    expect(text).not.toContain("test-gemini-key");
+    expect((await call(env, null, { path: "/.well-known/agent.json", method: "GET" })).res.status).toBe(200);
+  });
+});
+
 describe("tope diario de consumo", () => {
   it("cuenta las llamadas y, al llegar al tope, responde un mensaje amable sin llamar a Gemini", async () => {
     const { ns, storage } = makeBudget(UsageBudget);

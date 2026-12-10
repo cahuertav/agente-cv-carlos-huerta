@@ -78,5 +78,6 @@ Las evals corren tras cada deploy y diario, porque el comportamiento de un LLM p
 
 - **Transporte WebSocket** (opcional en la spec): HTTP + SSE cubre a la plataforma.
 - **UI propia:** la plataforma del reto ya tiene el chat; el valor está en el backend.
+- **Transporte A2A completo (JSON-RPC `message/send`):** solo publico la tarjeta de agente (`/.well-known/agent-card.json`) para descubrimiento y configuración automática, y anuncia únicamente la interfaz Open Responses. Un segundo protocolo de conversación duplicaría el contrato sin un cliente que lo necesite; si apareciera uno, sería un adaptador delgado sobre el mismo núcleo.
 - **Herramientas internas / RAG:** ver ADR 2.
 - **Cifrado real de la compactación:** el contenido es del propio usuario; se documenta como codificado.
